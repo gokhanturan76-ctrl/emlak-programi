@@ -46,6 +46,7 @@ SMTP_SENDER = os.environ.get("EMLAK_SMTP_EMAIL", "")
 SMTP_APP_PASSWORD = os.environ.get("EMLAK_SMTP_PASSWORD", "")
 PUBLIC_5G_URL = os.environ.get("EMLAK_PUBLIC_URL", "")
 OTP_TTL_SECONDS = 300
+BYPASS_SMTP_OTP = os.environ.get("EMLAK_BYPASS_OTP", "1") == "1"
 
 EXCEL_SHEETS = [
     "Satılık 1+0 daire",
@@ -165,6 +166,7 @@ def verify_password(password: str, stored: str) -> bool:
 def send_gmail_otp(to_email: str, full_name: str, code: str) -> tuple[bool, str]:
     if not SMTP_SENDER or not SMTP_APP_PASSWORD:
         return False, "Gmail SMTP ayarlı değil (EMLAK_SMTP_EMAIL ve EMLAK_SMTP_PASSWORD ortam değişkenlerini tanımlayın)."
+    clean_password = re.sub(r"\s+", "", SMTP_APP_PASSWORD)
     msg = EmailMessage()
     msg["Subject"] = "Emlak Programı — Gmail Doğrulama Kodu"
     msg["From"] = SMTP_SENDER
@@ -174,13 +176,29 @@ def send_gmail_otp(to_email: str, full_name: str, code: str) -> tuple[bool, str]
         f"Emlak Programı giriş doğrulama kodunuz: {code}\n"
         f"Bu kod 5 dakika geçerlidir.\n"
     )
+    errors = []
+    # 1. Deneme: 587 (STARTTLS)
     try:
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15) as smtp:
-            smtp.login(SMTP_SENDER, SMTP_APP_PASSWORD)
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=15) as smtp:
+            smtp.ehlo()
+            smtp.starttls()
+            smtp.ehlo()
+            smtp.login(SMTP_SENDER, clean_password)
             smtp.send_message(msg)
         return True, "Doğrulama kodu Gmail adresinize gönderildi."
     except Exception as e:
-        return False, f"Gmail gönderimi başarısız: {e}"
+        errors.append(f"587/STARTTLS: {e}")
+
+    # 2. Deneme: 465 (SSL)
+    try:
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15) as smtp:
+            smtp.login(SMTP_SENDER, clean_password)
+            smtp.send_message(msg)
+        return True, "Doğrulama kodu Gmail adresinize gönderildi."
+    except Exception as e:
+        errors.append(f"465/SSL: {e}")
+
+    return False, "Gmail gönderimi başarısız (" + " | ".join(errors) + ")"
 
 
 def login_required(f):
@@ -321,6 +339,32 @@ def login_page():
                 err = "Ad, Soyad, Gmail, kendi şifren ve erişim şifresi zorunludur."
             elif not hmac.compare_digest(form_data["erisim_sifresi"], MASTER_ACCESS_CODE):
                 err = "Erişim şifresi hatalı."
+            elif BYPASS_SMTP_OTP:
+                users = load_list(USERS_FILE)
+                existing = next((u for u in users if u.get("gmail") == form_data["gmail"]), None)
+                if existing:
+                    if not verify_password(form_data["sifre"], existing.get("password_hash", "")):
+                        err = "Bu Gmail için girdiğiniz kişisel şifre hatalı."
+                    else:
+                        existing["ad"] = form_data["ad"]
+                        existing["soyad"] = form_data["soyad"]
+                        existing["last_login"] = datetime.now().strftime("%d.%m.%Y %H:%M")
+                        save_list(USERS_FILE, users)
+                        session["auth_user"] = {"ad": existing["ad"], "soyad": existing["soyad"], "gmail": existing["gmail"]}
+                        return redirect(url_for("home"))
+                else:
+                    user_rec = {
+                        "ad": form_data["ad"],
+                        "soyad": form_data["soyad"],
+                        "gmail": form_data["gmail"],
+                        "password_hash": hash_password(form_data["sifre"]),
+                        "created_at": datetime.now().strftime("%d.%m.%Y %H:%M"),
+                        "last_login": datetime.now().strftime("%d.%m.%Y %H:%M"),
+                    }
+                    users.append(user_rec)
+                    save_list(USERS_FILE, users)
+                    session["auth_user"] = {"ad": user_rec["ad"], "soyad": user_rec["soyad"], "gmail": user_rec["gmail"]}
+                    return redirect(url_for("home"))
             else:
                 code = f"{random.randint(100000, 999999)}"
                 PENDING_OTP[form_data["gmail"]] = {
@@ -374,7 +418,7 @@ def login_page():
                 step = "verify_otp"
 
     otp_box = ""
-    if step == "verify_otp":
+    if step == "verify_otp" and not BYPASS_SMTP_OTP:
         otp_box = """
         <div style="margin-top:12px">
           <label>Gmail'e Gelen Doğrulama Kodu</label>
@@ -382,6 +426,8 @@ def login_page():
           <button class="btn btn-green" type="submit" name="action" value="verify_otp" style="width:100%;margin-top:10px">Doğrula ve Giriş Yap</button>
         </div>
         """
+
+    btn_label = "Erişim Şifresi ile Giriş Yap (Test Modu)" if BYPASS_SMTP_OTP else "Gmail'e Doğrulama Kodu Gönder"
 
     return f"""<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Giriş — Emlak Programı</title>{BASE_CSS}</head><body><div class="wrap" style="max-width:480px;margin-top:28px">
@@ -396,7 +442,7 @@ def login_page():
         <label style="margin-top:8px">Gmail Adresi</label><input type="email" name="gmail" value="{form_data['gmail']}" required>
         <label style="margin-top:8px">Kendi Şifren</label><input type="password" name="sifre" value="{form_data['sifre']}" required>
         <label style="margin-top:8px">Yetkili Erişim Şifresi (Verilen Şifre)</label><input type="password" name="erisim_sifresi" value="{form_data['erisim_sifresi']}" required>
-        <button class="btn btn-purple" type="submit" name="action" value="send_otp" style="width:100%;margin-top:12px">Gmail'e Doğrulama Kodu Gönder</button>
+        <button class="btn btn-purple" type="submit" name="action" value="send_otp" style="width:100%;margin-top:12px">{btn_label}</button>
         {otp_box}
       </form>
     </div></div></body></html>"""
