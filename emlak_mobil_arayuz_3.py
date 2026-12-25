@@ -12,11 +12,11 @@ import time
 from datetime import datetime
 from email.message import EmailMessage
 from functools import wraps
+from urllib.parse import quote, unquote
 from flask import (
     Flask,
     jsonify,
     redirect,
-    render_template_string,
     request,
     send_file,
     send_from_directory,
@@ -92,36 +92,141 @@ VIEW_OPTIONS = ["Doğa manzaralı", "Dağ manzaralı", "Deniz manzaralı", "Şeh
 LOCATION_DATA = {
     "Aydın": {
         "Bozdoğan": ["Alamut", "Altıntaş", "Çarşı", "Hışımlar", "Kemer", "Yazıkent", "Yeni"],
-        "Buharkent": ["Camikebir", "Feslek", "Kızıldere", "Menderes", "Zafer"],
-        "Çine": ["Cumhuriyet", "Evciler", "Hamitabat", "Karakollar", "Sarıköy", "Soğancılar", "Yeni"],
-        "Didim": ["Akbük", "Akköy", "Akyeniköy", "Altınkum", "Balat", "Batıköy", "Çamlık", "Cumhuriyet", "Efeler", "Hisar", "Mavişehir", "Yeni"],
-        "Efeler": ["Ata", "Cumhuriyet", "Efeler", "Fatih", "Girne", "Güzelhisar", "Kurtuluş", "Mimar Sinan", "Umurlu", "Zafer"],
-        "Germencik": ["Camikebir", "Hıdırbeyli", "Mursallı", "Ortaklar", "Yeni"],
-        "İncirliova": ["Acarlar", "Cumhuriyet", "Hürriyet", "İstiklal", "Kurtuluş", "Sandıklı"],
+        "Buharkent": ["Camikebir", "Ericek", "Feslek", "Gelenbe", "Kızıldere", "Menderes", "Ortakçı", "Zafer"],
+        "Çine": ["Cumhuriyet", "Evciler", "Hamitabat", "Karakollar", "Sarıköy", "Soğancılar", "Şevketiye", "Yeni", "Yeniköy"],
+        "Didim": [
+            "Akbük",
+            "Akköy",
+            "Akyeniköy",
+            "Altınkum",
+            "Balat",
+            "Batıköy",
+            "Çamlık",
+            "Cumhuriyet",
+            "Denizköy",
+            "Efeler",
+            "Fevzipaşa",
+            "Hisar",
+            "Mavişehir",
+            "Mersindere",
+            "Yalıköy",
+            "Yeni",
+        ],
+        "Efeler": [
+            "Adnan Menderes",
+            "Ata",
+            "Cumhuriyet",
+            "Çeştepe",
+            "Dalama",
+            "Efeler",
+            "Fatih",
+            "Girne",
+            "Güzelhisar",
+            "Kurtuluş",
+            "Mimar Sinan",
+            "Osman Yozgatlı",
+            "Ovaeymir",
+            "Tepecik",
+            "Umurlu",
+            "Zafer",
+        ],
+        "Germencik": ["Abdurrahmanlar", "Alangüllü", "Balatçık", "Camikebir", "Hıdırbeyli", "İstasyon", "Mursallı", "Neşetiye", "Ortaklar", "Park", "Yeni"],
+        "İncirliova": ["Acarlar", "Cumhuriyet", "Hürriyet", "İstiklal", "Kurtuluş", "Sandıklı", "Zafer"],
         "Karacasu": ["Ataeymir", "Cuma", "Geyre", "Yaykın", "Yenice"],
         "Karpuzlu": ["Cumhuriyet", "Orta", "Tekeler", "Yeni"],
         "Koçarlı": ["Bıyıklı", "Orta", "Yeni", "Yeniköy"],
         "Köşk": ["Altıeylül", "Başçayır", "Cumhuriyet", "Soğukkuyu", "Yeni"],
-        "Kuşadası": ["Caferli", "Camikebir", "Cumhuriyet", "Davutlar", "Değirmendere", "Güzelçamlı", "Kadınlar Denizi", "Türkmen", "Yavansu", "Yeni"],
-        "Kuyucak": ["Başaran", "Cumhuriyet", "Horsunlu", "Kurtuluş", "Pamukören", "Yamalak"],
-        "Nazilli": ["Altıntaş", "Cumhuriyet", "İsabeyli", "Karaçay", "Pirlibey", "Turan", "Yeni", "Yeşil"],
-        "Söke": ["Atatürk", "Cumhuriyet", "Fevzipaşa", "Kemalpaşa", "Konak", "Yenicamii", "Yenikent"],
+        "Kuşadası": ["Caferli", "Camiatik", "Camikebir", "Cumhuriyet", "Çınarköy", "Dağ", "Davutlar", "Değirmendere", "Güzelçamlı", "Kadıkalesi", "Kadınlar Denizi", "Karaova", "Kirazlı", "Soğucak", "Türkmen", "Yavansu", "Yaylaköy", "Yeni", "Yeniköy"],
+        "Kuyucak": ["Başaran", "Cumhuriyet", "Horsunlu", "Kurtuluş", "Pamukören", "Yamalak", "Yeni"],
+        "Nazilli": ["Akpınar", "Aksu", "Altıntaş", "Apaklar", "Arslanlı", "Aşağıörencik", "Aşağıyakacık", "Aydoğdu", "Bağcıllı", "Bayındır", "Beğerli", "Bekirler", "Bereketli", "Bozyurt", "Cumhuriyet", "Çapahasan", "Çatak", "Çaylı", "Çobanlar", "Dallıca", "Demirciler", "Dereağzı", "Derebaşı", "Dualar", "Dumlupınar", "Durasıllı", "Hamidiye", "Hamzallı", "Hasköy", "Haydarlı", "Hisarcık", "İsabeyli", "Karaçay", "Pirlibey", "Sümer", "Turan", "Yeni", "Yeşil", "Yıldıztepe", "Zafer"],
+        "Söke": ["Akçakonak", "Atatürk", "Atburgazı", "Bağarası", "Cumhuriyet", "Çeltikçi", "Fevzipaşa", "Güllübahçe", "Kemalpaşa", "Konak", "Sarıkemer", "Savuca", "Sazlı", "Yenicamii", "Yenidoğan", "Yenikent"],
         "Sultanhisar": ["Atça", "Kurtuluş", "Yeni", "Zafer"],
         "Yenipazar": ["Çarşı", "Hükümet", "Karacaören", "Yeni"],
     },
     "Muğla": {
-        "Bodrum": ["Akyarlar", "Bitez", "Çarşı", "Gümüşlük", "Gündoğan", "Konacık", "Ortakent", "Türkbükü", "Turgutreis", "Yalıkavak"],
-        "Dalaman": ["Cumhuriyet", "Ege", "Hürriyet", "Karaçalı", "Merkez"],
+        "Bodrum": ["Akçaalan", "Akyarlar", "Bitez", "Çarşı", "Göltürkbükü", "Gümbet", "Gümüşlük", "Gündoğan", "Güvercinlik", "Konacık", "Mazıköy", "Mumcular", "Ortakent", "Peksimet", "Türkbükü", "Türkkuyusu", "Turgutreis", "Umurça", "Yalı", "Yalıkavak", "Yakaköy"],
+        "Dalaman": ["Altıntaş", "Atakent", "Bezkese", "Cumhuriyet", "Ege", "Hürriyet", "Karaçalı", "Kargınkürü", "Merkez"],
         "Datça": ["Emecik", "İskele", "Kızlan", "Reşadiye", "Yaka"],
-        "Fethiye": ["Babataşı", "Çalış", "Foça", "Hisarönü", "Karagözler", "Ölüdeniz", "Taşyaka", "Tuzla", "Yeni"],
-        "Köyceğiz": ["Gülpınar", "Toparlar", "Ula", "Yeni"],
-        "Marmaris": ["Armutalan", "Beldibi", "Çıldır", "Hisarönü", "İçmeler", "Kemalpaşa", "Siteler", "Tepe", "Turunç"],
-        "Menteşe": ["Akçaova", "Emirbeyazıt", "Kötekli", "Muslihittin", "Orhaniye", "Yenice"],
-        "Milas": ["Burgaz", "Cumhuriyet", "Güllük", "İsmetpaşa", "Ören"],
-        "Ortaca": ["Atatürk", "Beşköprü", "Cumhuriyet", "Dalyan"],
-        "Seydikemer": ["Çaltılar", "Cumhuriyet", "Eşen", "Saklıkent"],
-        "Ula": ["Akyaka", "Ayazkayı", "Gökova", "Yeni"],
-        "Yatağan": ["Atatürk", "Cumhuriyet", "Konak", "Turgut"],
+        "Fethiye": ["Akarca", "Babataşı", "Bozyer", "Cami", "Çalış", "Çamköy", "Çatalarık", "Çenger", "Çiftlik", "Eldirek", "Esenköy", "Faralya", "Foça", "Göcek", "Gökben", "Gökçeovacık", "Hisarönü", "İncirköy", "İnlice", "Karaağaç", "Karacaören", "Karagedik", "Karagözler", "Karakeçililer", "Karaçulha", "Kargı", "Kayaköy", "Kesikkapı", "Kızılbel", "Koruköy", "Menteşeoğlu", "Nif", "Ölüdeniz", "Patlangıç", "Pazaryeri", "Söğütlü", "Taşyaka", "Tuzla", "Yakacık", "Yanıklar", "Yeni", "Yenimahalle", "Yeşilüzümlü"],
+        "Kavaklıdere": ["Bakırcılar", "Çamlıbel", "Çamlıyurt", "Çavdır", "Çayboyu", "Derebağ", "Kurucaova", "Menteşe", "Nebiler", "Ortaköy", "Salkım", "Yeşilköy"],
+        "Köyceğiz": ["Beyobası", "Döğüşbelen", "Gülpınar", "Hamitköy", "Köyceğiz", "Otmanlar", "Toparlar", "Ula", "Ulucami", "Yangı", "Yeni", "Yeniköy", "Zeytinalanı"],
+        "Marmaris": ["Adaköy", "Armutalan", "Beldibi", "Bozburun", "Çıldır", "Hisarönü", "İçmeler", "Kemalpaşa", "Kemeraltı", "Orhaniye", "Selimiye", "Siteler", "Söğüt", "Tepe", "Turunç"],
+        "Menteşe": ["Akçaova", "Akkaya", "Bayır", "Emirbeyazıt", "Kafaca", "Kiramettin", "Kötekli", "Muslihittin", "Orhaniye", "Ortaköy", "Yenice", "Yeniköy", "Yerkesik", "Yeşilyurt"],
+        "Milas": [
+            "Ağaçlıhüyük",
+            "Ahmetçavuş-Hayıtlı",
+            "Akçakaya",
+            "Akçalı",
+            "Akkovanlık",
+            "Akyol",
+            "Alaçam",
+            "Alatepe",
+            "Bafa",
+            "Bağdamları",
+            "Beçin",
+            "Boğaziçi",
+            "Burgaz",
+            "Cumhuriyet",
+            "Damlıboğaz",
+            "Danişment",
+            "Demirciler",
+            "Dereköy",
+            "Derince",
+            "Dibekdere",
+            "Dörttepe",
+            "Eğridere",
+            "Ekinanbarı",
+            "Ekindere",
+            "Emek",
+            "Epçe",
+            "Etrenli",
+            "Fesliğen",
+            "Firuzpaşa-Gazipaşa",
+            "Güllük",
+            "Hacıabti",
+            "Hacıahmetler",
+            "Hacıilyas",
+            "Hasanlar",
+            "Hisarbaşı-Hoca Bedrettin",
+            "Hisarcık",
+            "Hüsamlar",
+            "İçme",
+            "İkizköy",
+            "İkiztaş",
+            "İsmetpaşa",
+            "Kazıklı",
+            "Kırcağız",
+            "Kıyıkışlacık",
+            "Kızılağaç",
+            "Koru",
+            "Menteş",
+            "Meşelik",
+            "Olukbaşı",
+            "Ortaköy",
+            "Ovakışlacık",
+            "Ören",
+            "Pınararası",
+            "Pınarcık",
+            "Pınarköy",
+            "Sakarkaya",
+            "Sarıkaya",
+            "Savran",
+            "Sekköy",
+            "Selimiye",
+            "Söğütçük",
+            "Şenköy",
+            "Şevketiye",
+            "Tuzabat",
+            "Türkevleri",
+            "Yakaköy",
+            "Yaşyer",
+            "Yoğunoluk",
+            "Yusufca",
+        ],
+        "Ortaca": ["Arıkbaşı", "Atatürk", "Bahçelievler", "Beşköprü", "Çaylı", "Dalyan", "Dikmekavak", "Ekşiliyurt", "Eskiköy", "Güzelyurt", "Karaburun", "Kemaliye", "Okçular"],
+        "Seydikemer": ["Arsaköy", "Bekçiler", "Ceylan", "Çaltılar", "Çaykenarı", "Eşen", "Gerişburnu", "Gölbent", "Güneşli", "Kabaağaç", "Kadıköy", "Karadere", "Karaköy", "Kayacık", "Kumluova", "Ortaköy", "Ören", "Saklıkent", "Seki", "Yakaköy", "Zorlar"],
+        "Ula": ["Akyaka", "Alpaslan", "Ayazkayı", "Demirtaş", "Gökçe", "Gökova", "Karabörtlen", "Kızılağaç", "Kızılyaka", "Köprübaşı", "Yeni"],
+        "Yatağan": ["Akyol", "Atatürk", "Bencik", "Bozüyük", "Cumhuriyet", "Konak", "Madenler", "Turgut", "Yenimahalle"],
     },
 }
 
@@ -130,6 +235,15 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("EMLAK_SECRET_KEY", secrets.token_hex(32))
 
 PENDING_OTP: dict[str, dict] = {}
+
+
+def safe_return_url(candidate: str | None, fallback: str) -> str:
+    if not candidate:
+        return fallback
+    val = unquote(candidate).strip()
+    if val.startswith("/") and not val.startswith("//"):
+        return val
+    return fallback
 
 
 def load_list(path):
@@ -177,7 +291,6 @@ def send_gmail_otp(to_email: str, full_name: str, code: str) -> tuple[bool, str]
         f"Bu kod 5 dakika geçerlidir.\n"
     )
     errors = []
-    # 1. Deneme: 587 (STARTTLS)
     try:
         with smtplib.SMTP("smtp.gmail.com", 587, timeout=15) as smtp:
             smtp.ehlo()
@@ -189,7 +302,6 @@ def send_gmail_otp(to_email: str, full_name: str, code: str) -> tuple[bool, str]
     except Exception as e:
         errors.append(f"587/STARTTLS: {e}")
 
-    # 2. Deneme: 465 (SSL)
     try:
         with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15) as smtp:
             smtp.login(SMTP_SENDER, clean_password)
@@ -287,6 +399,7 @@ BASE_CSS = """
   .unit-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; min-height: 120px; display: flex; align-items: center; justify-content: center; text-decoration: none; color: #16202a; font-weight: 700; font-size: 16px; padding: 12px; text-align: center; }
   .box { background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
   .box-title { font-weight: 700; font-size: 14px; margin-bottom: 8px; color: #0f172a; }
+  .sub-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; margin-top: 8px; }
   .grid4 { display: grid; grid-template-columns: 1fr; gap: 10px; }
   @media (min-width: 720px) { .grid4 { grid-template-columns: repeat(4, 1fr); } }
   .grid3 { display: grid; grid-template-columns: 1fr; gap: 10px; }
@@ -502,7 +615,7 @@ def property_form():
     birim = request.values.get("birim", "1+0 daire")
     is_simple = birim in ("Arsa", "Dükkan")
     records = load_list(DB_FILE)
-    msg = ""
+    msg = request.args.get("msg", "")
 
     if request.method == "POST":
         rec_id = str(int(datetime.now().timestamp() * 1000))
@@ -566,6 +679,9 @@ def property_form():
         msg = f"{kategori} — {birim} kaydı hafızaya alındı."
 
     scoped = [r for r in records if r.get("kategori") == kategori and r.get("birim") == birim]
+    current_form_url = url_for("property_form", kategori=kategori, birim=birim)
+    next_encoded = quote(current_form_url, safe="")
+
     tapu_opts = ["Kat İrtifakı", "Kat Mülkiyeti"] if birim == "Dükkan" else (
         ["Hisseli Tapu", "Müstakil Tapu"] if is_simple else ["Kat İrtifaklı", "Kat Mülkiyetli", "Hisseli Tapu", "Müstakil Tapu"]
     )
@@ -582,14 +698,14 @@ def property_form():
           <td>{format_price_tr(r.get('fiyat'))}</td>
           <td>
             <a class="btn btn-blue" href="{url_for('property_detail', rec_id=r['id'])}">Detay / Düzelt</a>
-            <form method="post" action="{url_for('delete_record', rec_id=r['id'])}" style="display:inline" onsubmit="return confirm('Mülk silinsin mi?')">
-              <button class="btn btn-red" type="submit">Sil ✓</button>
+            <form method="post" action="{url_for('delete_record', rec_id=r['id'])}?next={next_encoded}" style="display:inline" onsubmit="return confirm('Mülk silinsin mi?')">
+              <button class="btn btn-red" type="submit">Kayıt Sil ✓</button>
             </form>
           </td>
         </tr>"""
 
     delete_panel_options = "".join(
-        f'<option value="{r["id"]}">{r.get("tarih","")} - {r.get("sahip_ad","-")} ({format_price_tr(r.get("fiyat"))})</option>'
+        f'<option value="{r["id"]}">{r.get("tarih","")} - {r.get("sahip_ad","-")} ({r.get("ilce","-")} / {r.get("mahalle","-")}) ({format_price_tr(r.get("fiyat"))})</option>'
         for r in scoped
     )
 
@@ -640,7 +756,7 @@ def property_form():
             <label><input type="radio" name="il" value="Muğla" onchange="syncIl()">Muğla</label>
           </div></div>
           <div><label>İlçe</label><select id="ilce" name="ilce" onchange="syncMah()"></select></div>
-          <div><label>Mahalle</label><input id="mahalle" name="mahalle" list="mah_list"><datalist id="mah_list"></datalist></div>
+          <div><label>Mahalle</label><select id="mahalle" name="mahalle"></select></div>
           <div><label>Ada / Parsel</label><input name="ada_parsel"></div>
           <div><label>Taşınmaz Numarası</label><input name="tasinmaz_no"></div>
           <div><label>Yetki Bitiş Tarihi</label><input type="date" name="yetki_bitis"></div>
@@ -659,9 +775,9 @@ def property_form():
       <div class="table-wrap"><table><thead><tr>
         <th>Tarih</th><th>Sahip</th><th>Konum</th><th>Fiyat</th><th>İşlem</th>
       </tr></thead><tbody>{rows_html or '<tr><td colspan="5">Henüz kayıt yok.</td></tr>'}</tbody></table></div>
-      <form method="post" action="{url_for('delete_selected_record')}" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap" onsubmit="return confirm('Seçili hatalı kayıt silinsin mi?')">
-        <select name="rec_id" style="max-width:420px">{delete_panel_options or '<option value="">Silinecek kayıt yok</option>'}</select>
-        <button class="btn btn-red" type="submit">Kayıt Altı Sil ✓</button>
+      <form method="post" action="{url_for('delete_selected_record')}?next={next_encoded}" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap" onsubmit="return confirm('Seçili hatalı kayıt silinsin mi?')">
+        <select name="rec_id" style="max-width:480px">{delete_panel_options or '<option value="">Silinecek kayıt yok</option>'}</select>
+        <button class="btn btn-red" type="submit">Kayıt Sil ✓</button>
       </form>
     </div></div>
     <script>
@@ -670,15 +786,17 @@ def property_form():
         const il = document.querySelector('input[name="il"]:checked').value;
         const ilceSel = document.getElementById('ilce');
         const ilceler = Object.keys(LOC[il] || {{}}).sort((a,b)=>a.localeCompare(b,'tr'));
-        ilceSel.innerHTML = ilceler.map(x=>`<option>${{x}}</option>`).join('');
+        ilceSel.innerHTML = ilceler.map(x=>`<option value="${{x}}">${{x}}</option>`).join('');
         syncMah();
       }}
       function syncMah() {{
         const il = document.querySelector('input[name="il"]:checked').value;
         const ilce = document.getElementById('ilce').value;
+        const mahSel = document.getElementById('mahalle');
         const mahs = ((LOC[il]||{{}})[ilce]||[]).slice().sort((a,b)=>a.localeCompare(b,'tr'));
-        document.getElementById('mah_list').innerHTML = mahs.map(m=>`<option value="${{m}}">`).join('');
-        if (mahs.length) document.getElementById('mahalle').value = mahs[0];
+        mahSel.innerHTML = mahs.length
+          ? mahs.map(m=>`<option value="${{m}}">${{m}}</option>`).join('')
+          : '<option value="">Mahalle yok</option>';
       }}
       syncIl();
     </script></body></html>"""
@@ -721,7 +839,7 @@ def property_detail(rec_id):
     </form>
     <div class="box"><div class="box-title">Medya</div><div class="thumbs">{imgs}</div></div>
     <form method="post" action="{url_for('delete_record', rec_id=rec_id)}" onsubmit="return confirm('Mülk silinsin mi?')">
-      <button class="btn btn-red" type="submit">Sil ✓</button>
+      <button class="btn btn-red" type="submit">Kayıt Sil ✓</button>
     </form></div></body></html>"""
 
 
@@ -731,7 +849,11 @@ def demands_page():
     demands = load_list(DEMANDS_FILE)
     records = load_list(DB_FILE)
     cats_selected = request.form.getlist("cats") if request.method == "POST" else []
-    units_selected = request.form.getlist("units") if request.method == "POST" else []
+    satilik_units = request.form.getlist("satilik_units") if request.method == "POST" else []
+    kiralik_units = request.form.getlist("kiralik_units") if request.method == "POST" else []
+    il_selected = request.form.get("il", "").strip() if request.method == "POST" else ""
+    ilce_selected = request.form.get("ilce", "").strip() if request.method == "POST" else ""
+    mahalle_selected = request.form.get("mahalle", "").strip() if request.method == "POST" else ""
     min_p = parse_price(request.form.get("min_fiyat")) if request.method == "POST" else None
     max_p = parse_price(request.form.get("max_fiyat")) if request.method == "POST" else None
     action = request.form.get("action", "") if request.method == "POST" else ""
@@ -740,13 +862,21 @@ def demands_page():
     if action == "clear_pool":
         hidden_ids = {r.get("id", "") for r in records}
     elif action == "save":
+        selected_units = []
+        if "Satılık Konut" in cats_selected:
+            selected_units.extend(satilik_units)
+        if "Kiralık Konut" in cats_selected:
+            selected_units.extend(kiralik_units)
         demands.insert(0, {
             "id": str(int(datetime.now().timestamp() * 1000)),
             "tarih": datetime.now().strftime("%d.%m.%Y %H:%M"),
             "ad_soyad": request.form.get("ad_soyad", "").strip(),
             "telefon": request.form.get("telefon", "").strip(),
+            "il": il_selected,
+            "ilce": ilce_selected,
+            "mahalle": mahalle_selected,
             "kategoriler": cats_selected,
-            "birimler": units_selected,
+            "birimler": selected_units,
             "min_fiyat": request.form.get("min_fiyat", "").strip(),
             "max_fiyat": request.form.get("max_fiyat", "").strip(),
         })
@@ -757,13 +887,22 @@ def demands_page():
         for r in records:
             if r.get("id") in hidden_ids:
                 continue
-            if r.get("kategori") not in cats_selected:
+            kat = r.get("kategori", "")
+            if kat not in cats_selected:
                 continue
-            if r.get("kategori") == "Satılık Arsa" and r.get("birim") != "Arsa":
+            if kat == "Satılık Arsa" and r.get("birim") != "Arsa":
                 continue
-            if "Dükkan" in r.get("kategori", "") and r.get("birim") != "Dükkan":
+            if "Dükkan" in kat and r.get("birim") != "Dükkan":
                 continue
-            if "Konut" in r.get("kategori", "") and units_selected and r.get("birim") not in units_selected:
+            if kat == "Satılık Konut" and satilik_units and r.get("birim") not in satilik_units:
+                continue
+            if kat == "Kiralık Konut" and kiralik_units and r.get("birim") not in kiralik_units:
+                continue
+            if il_selected and r.get("il") != il_selected:
+                continue
+            if ilce_selected and r.get("ilce") != ilce_selected:
+                continue
+            if mahalle_selected and r.get("mahalle") != mahalle_selected:
                 continue
             p = parse_price(r.get("fiyat"))
             if min_p is not None and (p is None or p < min_p):
@@ -773,14 +912,25 @@ def demands_page():
             matched.append(r)
 
     cat_opts = ["Satılık Konut", "Kiralık Konut", "Satılık Dükkan", "Kiralık Dükkan", "Satılık Arsa"]
-    cat_html = "".join(f'<label><input type="checkbox" name="cats" value="{c}" {"checked" if c in cats_selected else ""}>{c}</label>' for c in cat_opts)
-    unit_html = "".join(f'<label><input type="checkbox" name="units" value="{u}" {"checked" if u in units_selected else ""}>{u}</label>' for u in UNITS)
+    cat_html = "".join(
+        f'<label><input type="checkbox" name="cats" value="{c}" {"checked" if c in cats_selected else ""} onchange="syncUnitBoxes()">{c}</label>'
+        for c in cat_opts
+    )
+    satilik_unit_html = "".join(
+        f'<label><input type="checkbox" name="satilik_units" value="{u}" {"checked" if u in satilik_units else ""}>{u}</label>'
+        for u in UNITS
+    )
+    kiralik_unit_html = "".join(
+        f'<label><input type="checkbox" name="kiralik_units" value="{u}" {"checked" if u in kiralik_units else ""}>{u}</label>'
+        for u in UNITS
+    )
 
     d_rows = "".join(f"""<tr>
       <td>{d.get('tarih','')}</td><td>{d.get('ad_soyad','')}</td><td>{d.get('telefon','')}</td>
+      <td>{' / '.join(x for x in [d.get('il',''), d.get('ilce',''), d.get('mahalle','')] if x)}</td>
       <td>{', '.join(d.get('kategoriler',[]))}</td><td>{', '.join(d.get('birimler',[]))}</td>
       <td><form method="post" action="{url_for('delete_demand', demand_id=d['id'])}" onsubmit="return confirm('Talep silinsin mi?')">
-        <button class="btn btn-red" type="submit">Sil ✓</button></form></td>
+        <button class="btn btn-red" type="submit">Kayıt Sil ✓</button></form></td>
     </tr>""" for d in demands)
 
     m_rows = "".join(f"""<tr>
@@ -799,22 +949,73 @@ def demands_page():
         <div><label>Telefon</label><input name="telefon"></div>
         <div><label>Min Fiyat (TL)</label><input name="min_fiyat"></div>
         <div><label>Max Fiyat (TL)</label><input name="max_fiyat"></div>
+        <div><label>Şehir</label><select id="t_il" name="il" onchange="syncTalepIl()">
+          <option value="">Tümü</option><option value="Aydın">Aydın</option><option value="Muğla">Muğla</option>
+        </select></div>
+        <div><label>İlçe</label><select id="t_ilce" name="ilce" onchange="syncTalepMah()"><option value="">Tümü</option></select></div>
+        <div><label>Mahalle</label><select id="t_mahalle" name="mahalle"><option value="">Tümü</option></select></div>
       </div>
-      <div style="margin-top:8px"><label>Talep Türü</label><div class="checks">{cat_html}</div></div>
-      <div style="margin-top:8px"><label>Konut Birimi</label><div class="checks">{unit_html}</div></div>
-      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <div style="margin-top:10px"><label>Talep Türü</label><div class="checks">{cat_html}</div></div>
+      <div id="satilik_unit_box" class="sub-box" style="display:none">
+        <div class="box-title" style="color:#0f5c4c;margin-bottom:6px">Satılık Konut Birimleri</div>
+        <div class="checks">{satilik_unit_html}</div>
+      </div>
+      <div id="kiralik_unit_box" class="sub-box" style="display:none">
+        <div class="box-title" style="color:#1d4ed8;margin-bottom:6px">Kiralık Konut Birimleri</div>
+        <div class="checks">{kiralik_unit_html}</div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-purple" type="submit" name="action" value="save">Talebi Kaydet & Eşleştir</button>
         <button class="btn btn-green" type="submit" name="action" value="search">Havuzda Ara</button>
         <button class="btn btn-amber" type="submit" name="action" value="clear_pool">Ekranı Temizle</button>
       </div>
     </form>
     <div class="box"><div class="box-title">Kayıtlı Müşteri Talepleri</div><div class="table-wrap"><table>
-      <thead><tr><th>Tarih</th><th>Adı Soyadı</th><th>Telefon</th><th>Talep Türü</th><th>Birimler</th><th>İşlem</th></tr></thead>
-      <tbody>{d_rows or '<tr><td colspan="6">Kayıtlı talep yok.</td></tr>'}</tbody></table></div></div>
+      <thead><tr><th>Tarih</th><th>Adı Soyadı</th><th>Telefon</th><th>Konum</th><th>Talep Türü</th><th>Birimler</th><th>İşlem</th></tr></thead>
+      <tbody>{d_rows or '<tr><td colspan="7">Kayıtlı talep yok.</td></tr>'}</tbody></table></div></div>
     <div class="box"><div class="box-title">Havuzdaki Uygun Mülkler</div><div class="table-wrap"><table>
       <thead><tr><th>Kategori</th><th>Birim</th><th>Konum</th><th>Fiyat</th><th>Sahip</th><th>Detay</th></tr></thead>
       <tbody>{m_rows or '<tr><td colspan="6">Havuz ekranı boş veya eşleşen kayıt yok.</td></tr>'}</tbody></table></div></div>
-    </div></body></html>"""
+    </div>
+    <script>
+      const LOC = {json.dumps(LOCATION_DATA, ensure_ascii=False)};
+      function syncTalepIl() {{
+        const il = document.getElementById('t_il').value;
+        const ilceSel = document.getElementById('t_ilce');
+        const mahSel = document.getElementById('t_mahalle');
+        if (!il) {{
+          ilceSel.innerHTML = '<option value="">Tümü</option>';
+          mahSel.innerHTML = '<option value="">Tümü</option>';
+          return;
+        }}
+        const ilceler = Object.keys(LOC[il] || {{}}).sort((a,b)=>a.localeCompare(b,'tr'));
+        ilceSel.innerHTML = '<option value="">Tümü</option>' + ilceler.map(x=>`<option value="${{x}}">${{x}}</option>`).join('');
+        syncTalepMah();
+      }}
+      function syncTalepMah() {{
+        const il = document.getElementById('t_il').value;
+        const ilce = document.getElementById('t_ilce').value;
+        const mahSel = document.getElementById('t_mahalle');
+        const mahs = ((LOC[il]||{{}})[ilce]||[]).slice().sort((a,b)=>a.localeCompare(b,'tr'));
+        mahSel.innerHTML = '<option value="">Tümü</option>' + mahs.map(m=>`<option value="${{m}}">${{m}}</option>`).join('');
+      }}
+      function syncUnitBoxes() {{
+        const selected = new Set(
+          Array.from(document.querySelectorAll('input[name="cats"]:checked')).map(el => el.value)
+        );
+        const satBox = document.getElementById('satilik_unit_box');
+        const kirBox = document.getElementById('kiralik_unit_box');
+        satBox.style.display = selected.has('Satılık Konut') ? 'block' : 'none';
+        kirBox.style.display = selected.has('Kiralık Konut') ? 'block' : 'none';
+        if (!selected.has('Satılık Konut')) {{
+          satBox.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+        }}
+        if (!selected.has('Kiralık Konut')) {{
+          kirBox.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+        }}
+      }}
+      syncUnitBoxes();
+    </script></body></html>"""
 
 
 @app.get("/veri-aktar")
@@ -840,20 +1041,24 @@ def inventory_export_page():
 @login_required
 def delete_selected_record():
     rec_id = request.form.get("rec_id", "").strip()
+    target = safe_return_url(request.args.get("next"), url_for("home"))
     if rec_id:
         records = [r for r in load_list(DB_FILE) if r.get("id") != rec_id]
         save_list(DB_FILE, records)
         shutil.rmtree(os.path.join(MEDIA_ROOT, rec_id), ignore_errors=True)
-    return redirect(url_for("home", msg="Seçili mülk kaydı silindi."))
+    sep = "&" if "?" in target else "?"
+    return redirect(f"{target}{sep}msg=" + quote("Seçili mülk kaydı silindi."))
 
 
 @app.post("/sil/<rec_id>")
 @login_required
 def delete_record(rec_id):
+    target = safe_return_url(request.args.get("next"), url_for("home"))
     records = [r for r in load_list(DB_FILE) if r.get("id") != rec_id]
     save_list(DB_FILE, records)
     shutil.rmtree(os.path.join(MEDIA_ROOT, rec_id), ignore_errors=True)
-    return redirect(url_for("home", msg="Mülk kaydı silindi."))
+    sep = "&" if "?" in target else "?"
+    return redirect(f"{target}{sep}msg=" + quote("Mülk kaydı silindi."))
 
 
 @app.post("/talep-sil/<demand_id>")
